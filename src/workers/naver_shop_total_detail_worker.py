@@ -1461,14 +1461,14 @@ class NaverShopTotalDetailWorker(DaemonBaseWorker):
 
             pyautogui.hotkey("tab")
             pyautogui.hotkey("tab")
-            pyautogui.hotkey("ctrl", "v")
-        
+
             pyautogui.hotkey("tab")
             pyautogui.hotkey("tab")
             pyautogui.hotkey("tab")
             pyautogui.press("enter")
-            # 캡챠 헤결 끝
-            return self.SUCCESS
+
+            time.sleep(7)
+
 
         self.log_signal_func(
             f"❌ 캡차 최대 재시도 초과: {max_tries}회"

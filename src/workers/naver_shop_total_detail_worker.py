@@ -716,7 +716,8 @@ class NaverShopTotalDetailWorker(DaemonBaseWorker):
     
         # 파일 선택 창이 열릴 때까지 대기
         time.sleep(3)
-    
+
+
         # 이미지 경로 입력 후 선택
         pyautogui.hotkey("ctrl", "a")
         pyperclip.copy(image_path)
@@ -753,8 +754,6 @@ class NaverShopTotalDetailWorker(DaemonBaseWorker):
         pyautogui.hotkey("tab")
         pyautogui.hotkey("tab")
         pyautogui.hotkey("tab")
-        pyautogui.hotkey("tab")
-
 
 
 
@@ -832,6 +831,7 @@ class NaverShopTotalDetailWorker(DaemonBaseWorker):
             self.finish_job("FAIL", "키워드가 없습니다.")
             return False
 
+        # 페이지 유효성 검사
         if start_p < 1:
             start_p = 1
 
@@ -872,8 +872,10 @@ class NaverShopTotalDetailWorker(DaemonBaseWorker):
 
             all_pages = list(range(start_p, end_p + 1))
 
+            # 페이지를 10개씩 나누어 처리
             chunk_size = 10
 
+            # 예: all_pages가 25개라면 i는 0 → 10 → 20
             for i in range(0, len(all_pages), chunk_size):
 
                 if not self.running:
@@ -882,6 +884,7 @@ class NaverShopTotalDetailWorker(DaemonBaseWorker):
                         f"| 키워드={kw} | chunk_index={i}"
                     )
 
+                # 예: i=0 → 0~9번, i=10 → 10~19번, i=20 → 20~24번
                 current_chunk = all_pages[i: i + chunk_size]
                 chunk_items_queue: List[Dict[str, Any]] = []
 
@@ -899,6 +902,17 @@ class NaverShopTotalDetailWorker(DaemonBaseWorker):
 
                 # gpt 열기
                 self.open_new_tab(target_url_gpt)
+                time.sleep(2)
+
+                # gpt 첫질문 넣기
+                input_text = "질문과 이미지를 주면 답만 적어줘"
+                pyautogui.hotkey("ctrl", "a")
+                time.sleep(1)
+                pyperclip.copy(input_text)
+                time.sleep(1)
+                pyautogui.hotkey("ctrl", "v")
+                time.sleep(1)
+                pyautogui.press("enter")
                 time.sleep(2)
 
                 # 5. 첫 번째 탭으로 이동

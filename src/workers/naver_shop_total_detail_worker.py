@@ -748,12 +748,13 @@ class NaverShopTotalDetailWorker(DaemonBaseWorker):
         pyautogui.press("enter")
         time.sleep(2)
 
-        # GPT input이동
-        pyautogui.hotkey("tab")
-        pyautogui.hotkey("tab")
-        pyautogui.hotkey("tab")
-        pyautogui.hotkey("tab")
-        pyautogui.hotkey("tab")
+        # GPT input이동 좋아요 때문에 제거chrome --new-window --start-maximized about:blank
+
+        # pyautogui.hotkey("tab")
+        # pyautogui.hotkey("tab")
+        # pyautogui.hotkey("tab")
+        # pyautogui.hotkey("tab")
+        # pyautogui.hotkey("tab")
 
 
 
@@ -1447,11 +1448,17 @@ class NaverShopTotalDetailWorker(DaemonBaseWorker):
             self.move_to_tab(2)
             time.sleep(1)
 
+            # 현재 탭 강력 새로고침
+            pyautogui.hotkey("ctrl", "f5")
+
+            # 새로고침 후 페이지 로딩 대기
+            time.sleep(7)
+
             self.upload_image_and_paste_content(content)
             time.sleep(1)
 
             self.move_to_tab(1)
-        
+
             pyautogui.hotkey("tab")
             pyautogui.hotkey("tab")
             pyautogui.hotkey("ctrl", "v")

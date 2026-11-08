@@ -1462,6 +1462,8 @@ class NaverShopTotalDetailWorker(DaemonBaseWorker):
             pyautogui.hotkey("tab")
             pyautogui.hotkey("tab")
 
+            pyautogui.hotkey("ctrl", "v")
+
             pyautogui.hotkey("tab")
             pyautogui.hotkey("tab")
             pyautogui.hotkey("tab")

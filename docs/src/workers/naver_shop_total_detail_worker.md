@@ -1,118 +1,71 @@
-NAVER_SHOP_TOTAL_DETAIL 빌드 및 실행
+# NAVER_SHOP_TOTAL_DETAIL 빌드 및 실행
 
-네이버 쇼핑 데몬은 일반 Chrome을 PyAutoGUI로 조작하고, 캡차 음성을 PyAudioWPatch와 Whisper로 처리한다. Selenium과 undetected-chromedriver는 사용하지 않는다.
+이 문서는 `src/workers/naver_shop_total_detail_worker.py`를 사용하는 현재 통합 데몬을 기준으로 한다. 워커 파일을 단독 실행하지 않고 `main.py`를 PyInstaller로 빌드한다.
 
-1. 준비 사항
+현재 워커는 일반 Chrome을 PyAutoGUI로 조작한다. 캡차가 나오면 이미지를 바탕화면에 저장하고 두 번째 Chrome 탭의 ChatGPT 화면에 이미지와 질문을 전달한다. 예전 음성 캡차용 Whisper, Torch, PyAudioWPatch, ffmpeg와 Whisper 모델은 이 워커의 빌드 및 실행에 필요하지 않다.
 
-Windows 10/11 64비트
+## 1. 준비 사항
 
-Python 3.11 64비트 권장
+- Windows 10/11 64비트, Python 3.11 64비트, Google Chrome
+- 잠기지 않은 로그인 상태의 Windows 데스크톱. 이 워커는 실제 화면, 키보드, 마우스 및 클립보드를 사용하므로 서비스의 Session 0이나 잠긴 화면에서 실행할 수 없다.
+- Chrome에서 접근할 수 있고 이미지 업로드가 가능한 ChatGPT 화면. 실행에 사용하는 Windows 계정의 Chrome 프로필에서 필요한 로그인을 미리 완료한다.
+- 데몬이 사용할 MariaDB 접속 정보와 `NAVER_SHOP_TOTAL_DETAIL` 작업 데이터
 
-Google Chrome 설치
+Chrome 창과 탭의 포커스, 화면 구성, 파일 저장 대화상자 및 ChatGPT 화면의 키보드 이동 순서에 따라 자동화 결과가 달라질 수 있다. 실행 중에는 해당 세션에서 키보드와 마우스를 사용하지 않는 것이 좋다. 이미지 저장 파일은 Windows에 설정된 바탕화면의 `test_test_test.png`이며 같은 이름의 파일이 덮어써질 수 있다.
 
-화면 자동화를 실행할 로그인된 Windows 데스크톱 세션
+## 2. 빌드 환경 준비
 
-ffmpeg 실행 파일
-
-최신 통합 데몬 소스와 구형 MariaDB 호환 중복조회 코드
-
-PyAutoGUI가 실제 키보드와 마우스를 사용하므로 Windows 서비스의 Session 0이나 잠긴 화면에서 실행하면 안 된다. 실행 중에는 해당 PC의 키보드·마우스를 조작하지 않는 것이 안전하다.
-
-2. 네이버 전용 가상환경과 패키지 설치
-
-PowerShell에서 프로젝트 루트로 이동한 뒤 실행한다.
-
-cd E:\git\crawl-deamon
-
-py -3.11 -m venv .venv-naver-shop
-.\.venv-naver-shop\Scripts\Activate.ps1
-
-python -m pip install --upgrade pip
-python -m pip install -r .\requirements-naver-shop.txt
-
-설치 확인:
-
-python -c "import pymysql, pyaudiowpatch, pyautogui, pyperclip, whisper; print('NAVER 패키지 확인 완료')"
-python -m PyInstaller --version
-
-3. Whisper small 모델 미리 받기
-
-빌드 전, 실제 데몬을 실행할 Windows 사용자 계정으로 모델을 한 번 내려받는다.
-
-python -c "import whisper; whisper.load_model('small'); print('Whisper small 모델 준비 완료')"
-
-기본 캐시 위치:
-
-%USERPROFILE%\.cache\whisper\small.pt
-
-다른 PC로 배포할 경우 다음 중 하나가 필요하다.
-
-대상 PC에서 위 명령을 실행해 모델을 다운로드한다.
-
-small.pt를 대상 PC의 같은 사용자 캐시 경로에 복사한다.
-
-Whisper 모델은 EXE 내부에 자동 포함되지 않는다. 대상 PC가 인터넷에 연결되지 않았다면 반드시 모델 파일을 미리 복사한다.
-
-4. 네이버 EXE 빌드
-
-아래 명령은 네이버에 필요한 Whisper/Torch/오디오 모듈을 포함하고 팬더의 Selenium 모듈을 제외한다.
-
-cd E:\git\crawl-deamon
-.\.venv-naver-shop\Scripts\Activate.ps1
-
-Remove-Item -Recurse -Force .\build\crawl-deamon-naver-shop -ErrorAction SilentlyContinue
-Remove-Item -Recurse -Force .\dist\crawl-deamon-naver-shop -ErrorAction SilentlyContinue
-Remove-Item -Force .\crawl-deamon-naver-shop.spec -ErrorAction SilentlyContinue
+PowerShell에서 프로젝트 루트로 이동해 네이버 전용 가상환경을 만든다.
 
 ```powershell
+cd E:\git\crawl-deamon
+py -3.11 -m venv .venv-naver-shop
+.\.venv-naver-shop\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install PyMySQL==1.2.0 python-dotenv==1.2.2 pyinstaller PyAutoGUI pyperclip PyGetWindow
+```
+
+기존 `requirements-naver-shop.txt`는 예전 음성 캡차용 패키지를 포함하므로 위 명령을 사용한다. 설치를 확인한다.
+
+```powershell
+python -c "import pymysql, dotenv, pyautogui, pyperclip, pygetwindow; print('NAVER 패키지 확인 완료')"
+python -m PyInstaller --version
+```
+
+## 3. 네이버 데몬 EXE 빌드
+
+아래 명령은 네이버 전용 빌드다. 기존 루트의 spec 파일을 덮어쓰지 않도록 생성되는 spec 파일은 `build\naver-shop-spec`에 둔다. 팬더 Worker와 Selenium은 포함하지 않으므로 이 EXE는 `PANDA_MESSAGE` 서비스용으로 사용할 수 없다.
+
+```powershell
+cd E:\git\crawl-deamon
+.\.venv-naver-shop\Scripts\Activate.ps1
+New-Item -ItemType Directory -Force .\build\naver-shop-spec | Out-Null
+
 python -m PyInstaller `
   --noconfirm `
   --clean `
   --onedir `
-  --contents-directory _internal `
   --console `
-  --name crawl-deamon `
-  --paths "E:\git\crawl-deamon" `
-  --collect-all whisper `
-  --collect-all torch `
-  --collect-all pyaudiowpatch `
-  --collect-all selenium `
-  --collect-all undetected_chromedriver `
-  --hidden-import pyautogui `
-  --hidden-import pyperclip `
-  --hidden-import src.core.services.ai_whisper `
-  --hidden-import src.workers.panda_worker `
+  --name crawl-deamon-naver-shop `
+  --paths . `
+  --specpath .\build\naver-shop-spec `
   --hidden-import src.workers.naver_shop_total_detail_worker `
+  --exclude-module src.workers.panda_worker `
+  --exclude-module selenium `
+  --exclude-module undetected_chromedriver `
+  --exclude-module whisper `
+  --exclude-module torch `
+  --exclude-module pyaudiowpatch `
   .\main.py
 ```
 
-Whisper와 Torch가 포함되므로 팬더 빌드보다 빌드 시간과 결과 용량이 훨씬 크다.
+빌드 결과는 `dist\crawl-deamon-naver-shop\crawl-deamon-naver-shop.exe`다. `--onedir` 빌드이므로 EXE뿐 아니라 같은 폴더의 `_internal` 등 의존 파일을 함께 배포한다.
 
-완료 위치:
+## 4. 실행 환경 설정
 
-E:\git\crawl-deamon\dist\crawl-deamon-naver-shop\
-└─ crawl-deamon-naver-shop.exe
+`dist\crawl-deamon-naver-shop\.env`를 만들고 실제 값을 입력한다. EXE는 현재 작업 폴더가 아니라 **EXE와 같은 폴더**의 `.env`를 읽는다. 비밀번호와 URL은 운영 환경에 맞게 설정하고 외부에 공유하지 않는다.
 
-5. ffmpeg 수동 배치
-
-사용 중인 ffmpeg 원본:
-
-E:\git\crawl-program\resources\customers\naver_shop_total_detail\bin\ffmpeg.exe
-
-빌드 결과 폴더 아래에 다음 경로를 만들고 ffmpeg.exe를 복사한다.
-
-$targetBin = "E:\git\crawl-deamon\dist\crawl-deamon-naver-shop\resources\customers\naver_shop_total_detail\bin"
-New-Item -ItemType Directory -Force $targetBin
-Copy-Item "E:\git\crawl-program\resources\customers\naver_shop_total_detail\bin\ffmpeg.exe" "$targetBin\ffmpeg.exe" -Force
-
-최종 위치:
-
-dist\crawl-deamon-naver-shop\resources\customers\naver_shop_total_detail\bin\ffmpeg.exe
-
-6. 네이버용 .env 배치
-
-빌드 결과 폴더에 .env를 만들고 DB 접속정보와 서비스 코드를 입력한다.
-
+```dotenv
 DB_HOST=서버주소
 DB_PORT=3306
 DB_NAME=DB명
@@ -122,60 +75,37 @@ DB_CHARSET=utf8mb4
 DB_CONNECT_TIMEOUT=10
 
 DAEMON_SERVICE_CODE=NAVER_SHOP_TOTAL_DETAIL
-SELENIUM_HEADLESS=true
+# Chrome 두 번째 탭에 열 이미지 업로드 가능한 ChatGPT 페이지 URL
+CHAT_GPT_ANSWER=https://사용할-ChatGPT-페이지-주소
 
-SELENIUM_HEADLESS는 공통 .env 형식을 맞추기 위해 둘 수 있지만 네이버 Worker에는 적용되지 않는다. 네이버는 화면 매크로이므로 반드시 일반 Chrome을 직접 띄운다.
+# 순위 조회를 함께 처리할 때만 true로 변경
+NAVER_SHOP_RANK_ENABLED=false
+NAVER_SHOP_RANK_USER_SERVICE_ID=8
+```
 
-.env 위치는 반드시 EXE와 같은 폴더여야 한다.
+`CHAT_GPT_ANSWER`는 일반 수집 작업이 브라우저를 열 때 읽는 필수 값이다. URL이 유효하고 해당 Chrome 프로필에서 바로 사용할 수 있는지 확인한다. `SELENIUM_HEADLESS`는 네이버 워커에 적용되지 않는다.
 
-dist\crawl-deamon-naver-shop\.env
-dist\crawl-deamon-naver-shop\crawl-deamon-naver-shop.exe
+## 5. 실행 및 확인
 
-7. 실행과 확인
-
-로그인된 Windows 데스크톱에서 실행한다.
-
+```powershell
 cd E:\git\crawl-deamon\dist\crawl-deamon-naver-shop
 .\crawl-deamon-naver-shop.exe
+```
 
-정상 시작 로그:
+시작 로그에서 담당 서비스 코드, DB 연결 상태, `[RANK] 사용=... | USER_SERVICE_ID=...`를 확인한다. READY 작업이 없으면 대기하며 재조회한다. 로그는 EXE 폴더의 `logs`에 저장된다.
 
-[DAEMON] 담당 SERVICE_CODE=NAVER_SHOP_TOTAL_DETAIL
-[DB] MariaDB 연결 성공
-[BROWSER] SELENIUM_HEADLESS는 적용하지 않습니다. Worker가 일반 Chrome을 직접 제어합니다.
-[BROWSER] Worker가 일반 Chrome을 직접 제어합니다.
+실제 수집 작업에서 Chrome 첫 번째 탭의 네이버 페이지와 두 번째 탭의 ChatGPT 페이지가 열리는지, 결과가 DB에 저장되는지 확인한다. 캡차 발생 시 이미지 저장·업로드와 답변 복사 과정도 실제 화면에서 확인한다. 창 포커스나 ChatGPT UI가 바뀌면 해당 자동화가 실패할 수 있다.
 
-첫 실제 작업에서 확인할 사항:
+작업 설정은 DB의 실행 설정에서 전달된다. 주요 항목은 `keyword`(쉼표로 구분 가능), `start_page`, `end_page`, `site_total_cnt`, `cpcha_cnt`, `dup_yn`이다. 전체 방문자 수가 0인 스토어는 건너뛰고, 0보다 크면서 `site_total_cnt` 이하인 결과를 저장한다. `site_total_cnt` 기본값은 0이므로 결과를 저장하려면 작업에 적절한 기준을 설정해야 한다. `dup_yn`을 켜면 같은 사용자 서비스의 기존 성공 결과에 있는 스토어명도 중복 제거에 사용한다. 데몬에서는 자동 Excel 저장을 사용하지 않는다.
 
-✅ 환경 변수 설정 완료가 출력되는지 확인한다. 경로 없음이 출력되면 ffmpeg 배치를 다시 확인한다.
+## 6. 선택 사항: 쇼핑 순위 조회
 
-Whisper small 모델이 정상 로딩되는지 확인한다.
+순위 작업을 함께 처리하려면 `.env`의 `NAVER_SHOP_RANK_ENABLED=true`로 설정하고 해당 순위 요청의 `USER_SERVICE_ID`를 `NAVER_SHOP_RANK_USER_SERVICE_ID`에 지정한다. 기본값은 `8`이다. DB에 `SERVICE_EXECUTION_RANK_ITEM`과 관련 실행 이력 및 순위 요청 데이터가 준비되어 있어야 한다.
 
-Windows 기본 출력 장치를 통해 Chrome 오디오가 재생되는지 확인한다.
+활성화하면 일반 작업이 없을 때와 네이버 수집 중 일부 처리 지점에서 순위 요청을 한 건씩 처리한다. 검색 결과는 최대 10페이지, 페이지당 40개를 확인하고 MID를 찾지 못하면 `OVER_400`으로 저장한다. 실행 결과는 순위 상세와 실행 이력에 기록된다.
 
-화면이 잠기지 않았고 Chrome 창이 실제로 열리는지 확인한다.
+현재 순위 단독 조회 경로는 ChatGPT 두 번째 탭을 직접 열지 않는다. 따라서 대기 중 순위 조회에서 캡차가 발생하는 경우 이미지 캡차 처리에 필요한 탭이 준비되지 않을 수 있다. 순위 기능을 켜기 전에 실제 환경에서 캡차 발생 시 동작을 확인한다.
 
-같은 USER_SERVICE_ID의 과거 결과 중복 제거가 동작하는지 확인한다.
+## 7. 배포
 
-구형 MariaDB에서는 JSON_UNQUOTE, JSON_EXTRACT를 SQL에 사용하지 않고 RESULT_JSON을 Python에서 파싱해야 한다.
-
-8. 배포 파일
-
-다른 PC로 옮길 때는 아래 항목을 함께 옮긴다.
-
-dist\crawl-deamon-naver-shop\ 전체
-%USERPROFILE%\.cache\whisper\small.pt  (대상 PC에서 다운로드하지 않을 경우)
-
-EXE 하나만 복사하면 Torch DLL, Python 라이브러리, ffmpeg가 빠져 실행되지 않는다.
-
-9. 팬더 데몬과 동시 운영
-
-팬더: dist\crawl-deamon-panda\, DAEMON_SERVICE_CODE=PANDA_MESSAGE, SELENIUM_HEADLESS=true
-
-네이버: dist\crawl-deamon-naver-shop\, DAEMON_SERVICE_CODE=NAVER_SHOP_TOTAL_DETAIL (headless 미적용)
-
-두 프로세스 모두 최신 통합 데몬으로 교체한다.
-
-각 프로세스는 자신의 서비스 코드에 해당하는 READY 작업만 선점해야 한다.
-
-로그 폴더와 Chrome 프로필이 공유되는 구조라면 동시에 같은 파일을 쓰지 않는지 추가로 확인한다.
+다른 PC에는 `dist\crawl-deamon-naver-shop\` 폴더 전체와 해당 PC용 `.env`를 배치한다. 대상 PC에도 Chrome, 로그인된 Windows 데스크톱 및 사용할 ChatGPT 페이지 접근 환경이 필요하다. Whisper 모델이나 ffmpeg를 별도로 복사할 필요는 없다.
